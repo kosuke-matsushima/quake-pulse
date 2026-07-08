@@ -128,16 +128,23 @@
     margin-top: 6px;
   }
 
-  #credit a {
-    display: inline-block;
+  #credit .est-credit {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     margin-top: 10px;
-    font-size: 10px;
-    letter-spacing: 0.5px;
-    color: rgba(255,176,136,0.55);
+    color: rgba(255,255,255,0.4);
     text-decoration: none;
     pointer-events: auto;
+    transition: color 0.2s;
   }
-  #credit a:hover { color: rgba(255,176,136,0.9); }
+  #credit .est-credit:hover { color: rgba(255,255,255,0.75); }
+  #credit .est-mark { flex-shrink: 0; color: inherit; }
+  #credit .est-name {
+    font-size: 9px;
+    letter-spacing: 0.35em;
+    white-space: nowrap;
+  }
 
   #loading {
     position: fixed;
@@ -177,7 +184,9 @@
        place name in #stats (top-left) never collides with it (top-right). */
     #credit { top: auto; bottom: 58px; right: 14px; max-width: 55vw; text-align: right; }
     #credit .caption { font-size: 8.5px; line-height: 1.5; }
-    #credit a { font-size: 8.5px; margin-top: 6px; }
+    #credit .est-credit { margin-top: 6px; }
+    #credit .est-mark { width: 12px; height: 12px; }
+    #credit .est-name { font-size: 8px; letter-spacing: 0.3em; }
     #bottom-right { bottom: 14px; right: 14px; font-size: 7.5px; }
     #timeline-bar { bottom: 20px; width: 70%; }
   }
@@ -202,7 +211,17 @@
     <div class="jp">過去30日間に世界で起きたマグニチュード2.5以上の地震を、120秒のタイムラプスで描いています。<span class="poetic">静かに脈打つ、いのちの惑星に想いを馳せて。</span></div>
     <div class="en">A 120-second timelapse of every M2.5+ earthquake on Earth over the past 30 days.<span class="poetic"> A quiet pulse of the living planet, made visible.</span></div>
   </div>
-  <a href="https://earthsensing.co.jp/" target="_blank" rel="noopener">Earth Sensing Technologies ↗</a>
+  <a href="https://earthsensing.co.jp/" target="_blank" rel="noopener" class="est-credit" aria-label="Earth Sensing Technologies">
+    <svg class="est-mark" width="14" height="14" viewBox="0 0 512 512" aria-hidden="true">
+      <g transform="translate(256,256)" fill="none" stroke="currentColor" stroke-linecap="round">
+        <circle r="26" fill="currentColor" stroke="none"/>
+        <circle r="56" stroke-width="7.5" stroke-dasharray="310 42" transform="rotate(-30)"/>
+        <circle r="90" stroke-width="6.5" opacity=".65" stroke-dasharray="498 67" transform="rotate(150)"/>
+        <circle r="124" stroke-width="5.5" opacity=".35" stroke-dasharray="686 93" transform="rotate(-30)"/>
+      </g>
+    </svg>
+    <span class="est-name mono">EARTH SENSING TECHNOLOGIES</span>
+  </a>
 </div>
 
 <div id="timeline-bar"><div id="timeline-progress"></div></div>
