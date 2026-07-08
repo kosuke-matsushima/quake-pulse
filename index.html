@@ -2,12 +2,28 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Quake Pulse — Earth's Heartbeat</title>
+<meta name="description" content="A 120-second timelapse of every magnitude 2.5+ earthquake on Earth over the past 30 days, rendered on a living 3D globe. By Earth Sensing Technologies.">
+<meta property="og:title" content="Quake Pulse — Earth's Heartbeat">
+<meta property="og:description" content="A 120-second timelapse of every magnitude 2.5+ earthquake on Earth over the past 30 days. By Earth Sensing Technologies.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Earth Sensing Technologies">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Quake Pulse — Earth's Heartbeat">
+<meta name="twitter:description" content="A 120-second timelapse of every magnitude 2.5+ earthquake on Earth over the past 30 days.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23143d5c'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23ffb088' stroke-width='1.2' opacity='0.5'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%23ffb088'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@300;400;600&display=swap">
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
-  body { background: #000; overflow: hidden; font-family: -apple-system, sans-serif; }
-  canvas { display: block; }
+  body { background: #000; overflow: hidden; font-family: 'Noto Serif JP', 'Yu Mincho', Georgia, serif; }
+  canvas { display: block; touch-action: none; }
+
+  .mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
 
   #ui {
     position: fixed;
@@ -48,6 +64,15 @@
 
   #stats .value { color: #ffb088; font-weight: 600; font-variant-numeric: tabular-nums; }
 
+  #largest.value {
+    display: inline-block;
+    max-width: 320px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: bottom;
+  }
+
   #timeline-bar {
     position: fixed;
     bottom: 30px;
@@ -78,16 +103,83 @@
     pointer-events: none;
   }
 
+  #credit {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    z-index: 10;
+    max-width: 300px;
+    text-align: right;
+    pointer-events: none;
+  }
+
+  #credit .caption {
+    font-size: 11px;
+    line-height: 1.7;
+    color: rgba(255,255,255,0.32);
+  }
+
+  #credit .caption .poetic {
+    color: rgba(255,255,255,0.2);
+    font-style: italic;
+  }
+
+  #credit .caption .en {
+    margin-top: 6px;
+  }
+
+  #credit a {
+    display: inline-block;
+    margin-top: 10px;
+    font-size: 10px;
+    letter-spacing: 0.5px;
+    color: rgba(255,176,136,0.55);
+    text-decoration: none;
+    pointer-events: auto;
+  }
+  #credit a:hover { color: rgba(255,176,136,0.9); }
+
   #loading {
     position: fixed;
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);
+    width: 86vw;
+    max-width: 480px;
     color: rgba(255,255,255,0.3);
     font-size: 13px;
     letter-spacing: 2px;
+    line-height: 1.9;
+    text-align: center;
     z-index: 20;
     transition: opacity 1s;
+  }
+
+  #loading.error {
+    color: rgba(255, 176, 136, 0.65);
+    letter-spacing: 0.5px;
+  }
+  #loading.error .en {
+    display: block;
+    margin-top: 8px;
+    font-size: 11px;
+    color: rgba(255, 176, 136, 0.4);
+  }
+
+  @media (max-width: 600px) {
+    #ui { top: 14px; left: 14px; }
+    #title { font-size: 9px; letter-spacing: 2px; margin-bottom: 8px; }
+    #date-display { font-size: 20px; margin-bottom: 2px; }
+    #day-count { font-size: 9px; margin-bottom: 10px; }
+    #stats { font-size: 10px; }
+    #largest.value { max-width: 44vw; }
+    /* Move credit block to the bottom on narrow screens so a long earthquake
+       place name in #stats (top-left) never collides with it (top-right). */
+    #credit { top: auto; bottom: 58px; right: 14px; max-width: 55vw; text-align: right; }
+    #credit .caption { font-size: 8.5px; line-height: 1.5; }
+    #credit a { font-size: 8.5px; margin-top: 6px; }
+    #bottom-right { bottom: 14px; right: 14px; font-size: 7.5px; }
+    #timeline-bar { bottom: 20px; width: 70%; }
   }
 </style>
 </head>
@@ -96,18 +188,26 @@
 <div id="loading">Listening to the Earth...</div>
 
 <div id="ui">
-  <div id="title">Quake Pulse</div>
+  <div id="title" class="mono">Quake Pulse</div>
   <div id="date-display">—</div>
-  <div id="day-count"></div>
-  <div id="stats">
+  <div id="day-count" class="mono"></div>
+  <div id="stats" class="mono">
     <div>Earthquakes so far: <span class="value" id="count-so-far">0</span></div>
     <div>Largest today: <span class="value" id="largest">—</span></div>
   </div>
 </div>
 
+<div id="credit">
+  <div class="caption">
+    <div class="jp">過去30日間に世界で起きたマグニチュード2.5以上の地震を、120秒のタイムラプスで描いています。<span class="poetic">静かに脈打つ、いのちの惑星に想いを馳せて。</span></div>
+    <div class="en">A 120-second timelapse of every M2.5+ earthquake on Earth over the past 30 days.<span class="poetic"> A quiet pulse of the living planet, made visible.</span></div>
+  </div>
+  <a href="https://earthsensing.co.jp/" target="_blank" rel="noopener">Earth Sensing Technologies ↗</a>
+</div>
+
 <div id="timeline-bar"><div id="timeline-progress"></div></div>
 
-<div id="bottom-right">
+<div id="bottom-right" class="mono">
   USGS Earthquake Hazards Program<br>
   30 days · M2.5+ · ~2,000 earthquakes
 </div>
@@ -122,509 +222,579 @@
 </script>
 
 <script type="module">
-import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+const loadingEl = document.getElementById('loading');
 
-// ─── Fetch Data ───
-const [res, coastRes, plateRes] = await Promise.all([
-  fetch('https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_month.geojson'),
-  fetch('https://raw.githubusercontent.com/johan/world.geo.json/master/countries.geo.json'),
-  fetch('https://raw.githubusercontent.com/fraxen/tectonicplates/master/GeoJSON/PB2002_boundaries.json'),
-]);
-const raw = await res.json();
-const coastData = await coastRes.json();
-const plateData = await plateRes.json();
-document.getElementById('loading').style.opacity = '0';
-
-// Parse and sort by time (oldest first)
-const quakes = raw.features.map(f => ({
-  lat: f.geometry.coordinates[1],
-  lon: f.geometry.coordinates[0],
-  depth: f.geometry.coordinates[2],
-  mag: f.properties.mag || 0,
-  time: f.properties.time,
-  place: f.properties.place || '',
-})).sort((a, b) => a.time - b.time);
-
-const timeStart = quakes[0].time;
-const timeEnd = quakes[quakes.length - 1].time;
-const timeSpan = timeEnd - timeStart;
-
-// ─── Scene ───
-const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
-const startLat = 35 * Math.PI / 180;
-const startLon = (140 + 90) * Math.PI / 180;
-camera.position.set(
-  3.0 * Math.cos(startLat) * Math.sin(startLon),
-  3.0 * Math.sin(startLat),
-  3.0 * Math.cos(startLat) * Math.cos(startLon)
-);
-
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-document.body.appendChild(renderer.domElement);
-
-const controls = new OrbitControls(camera, renderer.domElement);
-controls.enableDamping = true;
-controls.dampingFactor = 0.05;
-controls.rotateSpeed = 0.5;
-controls.minDistance = 1.5;
-controls.maxDistance = 8;
-controls.enablePan = false;
-controls.autoRotate = true;
-controls.autoRotateSpeed = 0.15;
-
-// ─── Earth (EST style) ───
-const textureLoader = new THREE.TextureLoader();
-const earthGeo = new THREE.SphereGeometry(1, 64, 64);
-const earthMat = new THREE.MeshPhongMaterial({
-  color: 0x4488cc, emissive: 0x0a1628, emissiveIntensity: 0.5,
-  shininess: 15, transparent: true, opacity: 0.95,
-});
-textureLoader.load('https://unpkg.com/three-globe/example/img/earth-night.jpg', (tex) => {
-  earthMat.map = tex; earthMat.color.set(0xffffff); earthMat.emissive.set(0x0a1628); earthMat.needsUpdate = true;
-});
-scene.add(new THREE.Mesh(earthGeo, earthMat));
-
-const atmosGeo = new THREE.SphereGeometry(1.012, 64, 64);
-const atmosMat = new THREE.ShaderMaterial({
-  uniforms: { uColor: { value: new THREE.Color(0x468cdc) }, uOpacity: { value: 0.1 } },
-  vertexShader: `varying vec3 vNormal; void main() { vNormal = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-  fragmentShader: `uniform vec3 uColor; uniform float uOpacity; varying vec3 vNormal; void main() { float rim = 1.0 - abs(dot(vNormal, vec3(0,0,1))); gl_FragColor = vec4(uColor, pow(rim, 2.0) * uOpacity); }`,
-  transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
-});
-scene.add(new THREE.Mesh(atmosGeo, atmosMat));
-
-const glowGeo = new THREE.SphereGeometry(1.1, 48, 48);
-const glowMat = new THREE.ShaderMaterial({
-  uniforms: { uColor: { value: new THREE.Color(0x3070cc) } },
-  vertexShader: `varying vec3 vNormal; void main() { vNormal = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-  fragmentShader: `uniform vec3 uColor; varying vec3 vNormal; void main() { float rim = pow(0.6 - dot(vNormal, vec3(0,0,1)), 4.0); gl_FragColor = vec4(uColor, rim * 0.4); }`,
-  transparent: true, side: THREE.BackSide, blending: THREE.AdditiveBlending, depthWrite: false,
-});
-scene.add(new THREE.Mesh(glowGeo, glowMat));
-
-scene.add(new THREE.AmbientLight(0x334466, 0.8));
-const dl = new THREE.DirectionalLight(0x6688bb, 0.6);
-dl.position.set(5, 3, 5);
-scene.add(dl);
-
-// ─── Helper ───
-function latLonToVec3(lat, lon, r = 1.005) {
-  const phi = (90 - lat) * Math.PI / 180;
-  const theta = (lon + 180) * Math.PI / 180;
-  return new THREE.Vector3(-r * Math.sin(phi) * Math.cos(theta), r * Math.cos(phi), r * Math.sin(phi) * Math.sin(theta));
+function showFatalError(jp, en) {
+  loadingEl.innerHTML = `${jp}<span class="en">${en}</span>`;
+  loadingEl.classList.add('error');
+  loadingEl.style.opacity = '1';
 }
 
-// ─── Coastlines (subtle continental outlines) ───
-function drawGeoJsonLines(geojson, color, opacity, radius) {
-  const lineMat = new THREE.LineBasicMaterial({
-    color, transparent: true, opacity, depthWrite: false,
+async function fetchJsonWithTimeout(url, ms) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ms);
+  try {
+    const res = await fetch(url, { signal: controller.signal });
+    if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
+    return await res.json();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function main() {
+  const FETCH_TIMEOUT_MS = 12000;
+
+  // ─── Load three.js (dynamic import so a CDN failure is catchable) ───
+  let THREE, OrbitControls;
+  try {
+    THREE = await import('three');
+    ({ OrbitControls } = await import('three/addons/controls/OrbitControls.js'));
+  } catch (err) {
+    console.error('Failed to load three.js from CDN', err);
+    showFatalError(
+      '3Dライブラリの読み込みに失敗しました。通信環境をご確認のうえ、再読み込みしてください。',
+      'Could not load the 3D library. Please check your connection and reload.'
+    );
+    return;
+  }
+
+  // ─── Fetch Data ───
+  // The quake feed is required and gates the loading screen. The coastline and
+  // plate-boundary layers are decorative/optional: kick them off in parallel but
+  // never let a slow or blocked github.com response hold up the core visualization.
+  const coastDataPromise = fetchJsonWithTimeout('https://raw.githubusercontent.com/johan/world.geo.json/master/countries.geo.json', FETCH_TIMEOUT_MS)
+    .catch((err) => { console.warn('Coastline layer unavailable, continuing without it', err); return null; });
+  const plateDataPromise = fetchJsonWithTimeout('https://raw.githubusercontent.com/fraxen/tectonicplates/master/GeoJSON/PB2002_boundaries.json', FETCH_TIMEOUT_MS)
+    .catch((err) => { console.warn('Tectonic plate layer unavailable, continuing without it', err); return null; });
+
+  let raw;
+  try {
+    raw = await fetchJsonWithTimeout('https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_month.geojson', FETCH_TIMEOUT_MS);
+    if (!raw?.features?.length) throw new Error('USGS feed returned no features');
+  } catch (err) {
+    console.error('Failed to load USGS earthquake feed', err);
+    showFatalError(
+      '地震データを取得できませんでした。しばらくしてから再度お試しください。',
+      'Live earthquake data is currently unavailable. Please try again later.'
+    );
+    return;
+  }
+
+  loadingEl.style.opacity = '0';
+
+  // Parse and sort by time (oldest first)
+  const quakes = raw.features.map(f => ({
+    lat: f.geometry.coordinates[1],
+    lon: f.geometry.coordinates[0],
+    depth: f.geometry.coordinates[2],
+    mag: f.properties.mag || 0,
+    time: f.properties.time,
+    place: f.properties.place || '',
+  })).sort((a, b) => a.time - b.time);
+
+  const timeStart = quakes[0].time;
+  const timeEnd = quakes[quakes.length - 1].time;
+  const timeSpan = timeEnd - timeStart;
+
+  // ─── Device profile ───
+  const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || Math.min(window.innerWidth, window.innerHeight) < 600;
+
+  // ─── Scene ───
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+  const startLat = 35 * Math.PI / 180;
+  const startLon = (140 + 90) * Math.PI / 180;
+  camera.position.set(
+    3.0 * Math.cos(startLat) * Math.sin(startLon),
+    3.0 * Math.sin(startLat),
+    3.0 * Math.cos(startLat) * Math.cos(startLon)
+  );
+
+  const renderer = new THREE.WebGLRenderer({ antialias: !isMobile });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobile ? 1.5 : 2));
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  document.body.appendChild(renderer.domElement);
+
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.05;
+  controls.rotateSpeed = 0.5;
+  controls.minDistance = 1.5;
+  controls.maxDistance = 8;
+  controls.enablePan = false;
+  controls.autoRotate = true;
+  controls.autoRotateSpeed = 0.15;
+
+  // ─── Earth (EST style) ───
+  const textureLoader = new THREE.TextureLoader();
+  const earthGeo = new THREE.SphereGeometry(1, 64, 64);
+  const earthMat = new THREE.MeshPhongMaterial({
+    color: 0x4488cc, emissive: 0x0a1628, emissiveIntensity: 0.5,
+    shininess: 15, transparent: true, opacity: 0.95,
+  });
+  textureLoader.load(
+    'https://unpkg.com/three-globe/example/img/earth-night.jpg',
+    (tex) => { earthMat.map = tex; earthMat.color.set(0xffffff); earthMat.emissive.set(0x0a1628); earthMat.needsUpdate = true; },
+    undefined,
+    (err) => console.warn('Earth texture failed to load, using flat fallback color', err)
+  );
+  scene.add(new THREE.Mesh(earthGeo, earthMat));
+
+  const atmosGeo = new THREE.SphereGeometry(1.012, 64, 64);
+  const atmosMat = new THREE.ShaderMaterial({
+    uniforms: { uColor: { value: new THREE.Color(0x468cdc) }, uOpacity: { value: 0.1 } },
+    vertexShader: `varying vec3 vNormal; void main() { vNormal = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `uniform vec3 uColor; uniform float uOpacity; varying vec3 vNormal; void main() { float rim = 1.0 - abs(dot(vNormal, vec3(0,0,1))); gl_FragColor = vec4(uColor, pow(rim, 2.0) * uOpacity); }`,
+    transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+  });
+  scene.add(new THREE.Mesh(atmosGeo, atmosMat));
+
+  const glowGeo = new THREE.SphereGeometry(1.1, 48, 48);
+  const glowMat = new THREE.ShaderMaterial({
+    uniforms: { uColor: { value: new THREE.Color(0x3070cc) } },
+    vertexShader: `varying vec3 vNormal; void main() { vNormal = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `uniform vec3 uColor; varying vec3 vNormal; void main() { float rim = pow(0.6 - dot(vNormal, vec3(0,0,1)), 4.0); gl_FragColor = vec4(uColor, rim * 0.4); }`,
+    transparent: true, side: THREE.BackSide, blending: THREE.AdditiveBlending, depthWrite: false,
+  });
+  scene.add(new THREE.Mesh(glowGeo, glowMat));
+
+  scene.add(new THREE.AmbientLight(0x334466, 0.8));
+  const dl = new THREE.DirectionalLight(0x6688bb, 0.6);
+  dl.position.set(5, 3, 5);
+  scene.add(dl);
+
+  // ─── Helper ───
+  function latLonToVec3(lat, lon, r = 1.005) {
+    const phi = (90 - lat) * Math.PI / 180;
+    const theta = (lon + 180) * Math.PI / 180;
+    return new THREE.Vector3(-r * Math.sin(phi) * Math.cos(theta), r * Math.cos(phi), r * Math.sin(phi) * Math.sin(theta));
+  }
+
+  // ─── Coastlines (subtle continental outlines) ───
+  function drawGeoJsonLines(geojson, color, opacity, radius) {
+    const lineMat = new THREE.LineBasicMaterial({
+      color, transparent: true, opacity, depthWrite: false,
+    });
+
+    function addRing(coords) {
+      if (coords.length < 2) return;
+      // Sample to reduce point count
+      const step = Math.max(1, Math.floor(coords.length / 80));
+      const points = [];
+      for (let i = 0; i < coords.length; i += step) {
+        const [lon, lat] = coords[i];
+        points.push(latLonToVec3(lat, lon, radius));
+      }
+      if (points.length < 2) return;
+      const geo = new THREE.BufferGeometry().setFromPoints(points);
+      scene.add(new THREE.Line(geo, lineMat));
+    }
+
+    for (const f of geojson.features || []) {
+      const g = f.geometry;
+      if (!g) continue;
+      if (g.type === 'Polygon') {
+        g.coordinates.forEach(ring => addRing(ring));
+      } else if (g.type === 'MultiPolygon') {
+        g.coordinates.forEach(poly => poly.forEach(ring => addRing(ring)));
+      } else if (g.type === 'LineString') {
+        addRing(g.coordinates);
+      } else if (g.type === 'MultiLineString') {
+        g.coordinates.forEach(line => addRing(line));
+      }
+    }
+  }
+
+  // Coastlines — very subtle, just enough to see continents.
+  // Drawn as soon as the (optional) fetch resolves, without blocking startup.
+  coastDataPromise.then((coastData) => {
+    if (coastData) drawGeoJsonLines(coastData, 0x4a6a8a, 0.12, 1.002);
   });
 
-  function addRing(coords) {
-    if (coords.length < 2) return;
-    // Sample to reduce point count
-    const step = Math.max(1, Math.floor(coords.length / 80));
-    const points = [];
-    for (let i = 0; i < coords.length; i += step) {
-      const [lon, lat] = coords[i];
-      points.push(latLonToVec3(lat, lon, radius));
-    }
-    if (points.length < 2) return;
-    const geo = new THREE.BufferGeometry().setFromPoints(points);
-    scene.add(new THREE.Line(geo, lineMat));
-  }
+  // ─── Tectonic Plates: breathing + earthquake-illuminated ───
+  const plateSegments = []; // { line, material, midLat, midLon, hitCount, flashAge, phaseOffset }
 
-  for (const f of geojson.features) {
-    const g = f.geometry;
-    if (g.type === 'Polygon') {
-      g.coordinates.forEach(ring => addRing(ring));
-    } else if (g.type === 'MultiPolygon') {
-      g.coordinates.forEach(poly => poly.forEach(ring => addRing(ring)));
-    } else if (g.type === 'LineString') {
-      addRing(g.coordinates);
-    } else if (g.type === 'MultiLineString') {
-      g.coordinates.forEach(line => addRing(line));
-    }
-  }
-}
+  function buildPlateLines(geojson) {
+    const coolBase = new THREE.Color(0x8090a0); // earthy white-gray
 
-// Coastlines — very subtle, just enough to see continents
-drawGeoJsonLines(coastData, 0x4a6a8a, 0.12, 1.002);
+    function addPlateRing(coords) {
+      if (coords.length < 2) return;
+      const step = Math.max(1, Math.floor(coords.length / 80));
+      const rawPoints = [];
+      const lats = [], lons = [];
+      for (let i = 0; i < coords.length; i += step) {
+        const [lon, lat] = coords[i];
+        rawPoints.push({ lat, lon });
+        lats.push(lat);
+        lons.push(lon);
+      }
+      if (rawPoints.length < 2) return;
 
-// ─── Tectonic Plates: breathing + earthquake-illuminated ───
-const plateSegments = []; // { line, material, midLat, midLon, hitCount, flashAge, phaseOffset }
+      const midLat = lats.reduce((a, b) => a + b) / lats.length;
+      const midLon = lons.reduce((a, b) => a + b) / lons.length;
 
-function buildPlateLines(geojson) {
-  const coolBase = new THREE.Color(0x8090a0); // earthy white-gray
+      // Draw 3 layers at slightly different radii for a diffuse "crack" look
+      const layers = [
+        { radius: 1.002, opacity: 0.005, color: new THREE.Color(0x607080) },
+        { radius: 1.003, opacity: 0.01, color: coolBase.clone() },
+        { radius: 1.004, opacity: 0.004, color: new THREE.Color(0x9aa8b8) },
+      ];
 
-  function addPlateRing(coords) {
-    if (coords.length < 2) return;
-    const step = Math.max(1, Math.floor(coords.length / 80));
-    const rawPoints = [];
-    const lats = [], lons = [];
-    for (let i = 0; i < coords.length; i += step) {
-      const [lon, lat] = coords[i];
-      rawPoints.push({ lat, lon });
-      lats.push(lat);
-      lons.push(lon);
-    }
-    if (rawPoints.length < 2) return;
+      const materials = [];
+      for (const layer of layers) {
+        const points = rawPoints.map(p => latLonToVec3(p.lat, p.lon, layer.radius));
+        const mat = new THREE.LineBasicMaterial({
+          color: layer.color,
+          transparent: true,
+          opacity: layer.opacity,
+          depthWrite: false,
+        });
+        const geo = new THREE.BufferGeometry().setFromPoints(points);
+        scene.add(new THREE.Line(geo, mat));
+        materials.push(mat);
+      }
 
-    const midLat = lats.reduce((a, b) => a + b) / lats.length;
-    const midLon = lons.reduce((a, b) => a + b) / lons.length;
-
-    // Draw 3 layers at slightly different radii for a diffuse "crack" look
-    const layers = [
-      { radius: 1.002, opacity: 0.005, color: new THREE.Color(0x607080) },
-      { radius: 1.003, opacity: 0.01, color: coolBase.clone() },
-      { radius: 1.004, opacity: 0.004, color: new THREE.Color(0x9aa8b8) },
-    ];
-
-    const materials = [];
-    for (const layer of layers) {
-      const points = rawPoints.map(p => latLonToVec3(p.lat, p.lon, layer.radius));
-      const mat = new THREE.LineBasicMaterial({
-        color: layer.color,
-        transparent: true,
-        opacity: layer.opacity,
-        depthWrite: false,
+      plateSegments.push({
+        materials,
+        midLat, midLon,
+        hitCount: 0,
+        flashAge: 999,
+        phaseOffset: Math.random() * Math.PI * 2,
+        baseOpacities: layers.map(l => l.opacity),
       });
-      const geo = new THREE.BufferGeometry().setFromPoints(points);
-      scene.add(new THREE.Line(geo, mat));
-      materials.push(mat);
     }
 
-    plateSegments.push({
-      materials,
-      midLat, midLon,
-      hitCount: 0,
-      flashAge: 999,
-      phaseOffset: Math.random() * Math.PI * 2,
-      baseOpacities: layers.map(l => l.opacity),
-    });
-  }
-
-  for (const f of geojson.features) {
-    const g = f.geometry;
-    if (g.type === 'LineString') {
-      addPlateRing(g.coordinates);
-    } else if (g.type === 'MultiLineString') {
-      g.coordinates.forEach(line => addPlateRing(line));
+    for (const f of geojson.features || []) {
+      const g = f.geometry;
+      if (!g) continue;
+      if (g.type === 'LineString') {
+        addPlateRing(g.coordinates);
+      } else if (g.type === 'MultiLineString') {
+        g.coordinates.forEach(line => addPlateRing(line));
+      }
     }
   }
-}
 
-buildPlateLines(plateData);
+  // Same deal: attach plate boundaries whenever that (optional) fetch resolves.
+  plateDataPromise.then((plateData) => {
+    if (plateData) buildPlateLines(plateData);
+  });
 
-// Illuminate nearby plate segments when earthquake occurs
-function illuminatePlatesNear(lat, lon, mag) {
-  const threshold = 4 + mag * 0.5; // degrees (~400-600km for large quakes)
-  for (const seg of plateSegments) {
-    const dlat = seg.midLat - lat;
-    const dlon = seg.midLon - lon;
-    const dist = Math.sqrt(dlat * dlat + dlon * dlon);
-    if (dist < threshold) {
-      seg.hitCount++;
-      seg.flashAge = 0;
+  // Illuminate nearby plate segments when earthquake occurs
+  function illuminatePlatesNear(lat, lon, mag) {
+    const threshold = 4 + mag * 0.5; // degrees (~400-600km for large quakes)
+    for (const seg of plateSegments) {
+      const dlat = seg.midLat - lat;
+      const dlon = seg.midLon - lon;
+      const dist = Math.sqrt(dlat * dlat + dlon * dlon);
+      if (dist < threshold) {
+        seg.hitCount++;
+        seg.flashAge = 0;
+      }
     }
   }
-}
 
-// Update plate visuals each frame
-function updatePlates(elapsed, delta) {
-  for (const seg of plateSegments) {
-    seg.flashAge += delta;
+  // Update plate visuals each frame
+  function updatePlates(elapsed, delta) {
+    for (const seg of plateSegments) {
+      seg.flashAge += delta;
 
-    // Nearby earthquake brightens all layers
-    const flashFade = Math.exp(-seg.flashAge * 1.0);
-    const boost = flashFade * 0.07;
+      // Nearby earthquake brightens all layers
+      const flashFade = Math.exp(-seg.flashAge * 1.0);
+      const boost = flashFade * 0.07;
 
-    for (let i = 0; i < seg.materials.length; i++) {
-      seg.materials[i].opacity = seg.baseOpacities[i] + boost;
+      for (let i = 0; i < seg.materials.length; i++) {
+        seg.materials[i].opacity = seg.baseOpacities[i] + boost;
+      }
     }
   }
-}
 
-// Reset plates on loop restart
-function resetPlates() {
-  for (const seg of plateSegments) {
-    seg.hitCount = 0;
-    seg.flashAge = 999;
-    for (let i = 0; i < seg.materials.length; i++) {
-      seg.materials[i].opacity = seg.baseOpacities[i];
+  // Reset plates on loop restart
+  function resetPlates() {
+    for (const seg of plateSegments) {
+      seg.hitCount = 0;
+      seg.flashAge = 999;
+      for (let i = 0; i < seg.materials.length; i++) {
+        seg.materials[i].opacity = seg.baseOpacities[i];
+      }
     }
   }
-}
 
-function magToColor(mag) {
-  if (mag < 3) return [0.6, 0.4, 0.2];
-  if (mag < 4) return [0.9, 0.55, 0.2];
-  if (mag < 5) return [1.0, 0.6, 0.25];
-  if (mag < 6) return [1.0, 0.4, 0.15];
-  return [1.0, 0.2, 0.1];
-}
-
-function magToSize(mag) {
-  if (mag < 3) return 0.1;
-  if (mag < 4) return 0.18;
-  if (mag < 5) return 0.35;
-  if (mag < 6) return 0.6;
-  return 0.9 + (mag - 6) * 0.4;
-}
-
-// ─── Point System ───
-const MAX_POINTS = 5000;
-const positions = new Float32Array(MAX_POINTS * 3);
-const colors = new Float32Array(MAX_POINTS * 4);
-const sizes = new Float32Array(MAX_POINTS);
-const ages = new Float32Array(MAX_POINTS);
-const baseSizes = new Float32Array(MAX_POINTS);
-const mags = new Float32Array(MAX_POINTS);
-let pointCount = 0;
-let pointHead = 0;
-
-const geo = new THREE.BufferGeometry();
-geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-geo.setAttribute('color', new THREE.BufferAttribute(colors, 4));
-geo.setAttribute('size', new THREE.BufferAttribute(sizes, 1));
-
-const mat = new THREE.ShaderMaterial({
-  uniforms: { uPixelRatio: { value: renderer.getPixelRatio() } },
-  vertexShader: `
-    attribute vec4 color;
-    attribute float size;
-    uniform float uPixelRatio;
-    varying vec4 vColor;
-    void main() {
-      vColor = color;
-      vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
-      gl_PointSize = size * uPixelRatio * (80.0 / -mvPos.z);
-      gl_Position = projectionMatrix * mvPos;
-    }
-  `,
-  fragmentShader: `
-    varying vec4 vColor;
-    void main() {
-      float d = length(gl_PointCoord - 0.5) * 2.0;
-      if (d > 1.0) discard;
-      float core = exp(-d * d * 6.0);
-      float halo = exp(-d * d * 1.5);
-      float alpha = vColor.a * (core * 0.7 + halo * 0.3);
-      vec3 col = mix(vColor.rgb, vec3(1.0), core * 0.4);
-      gl_FragColor = vec4(col, alpha);
-    }
-  `,
-  transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
-});
-scene.add(new THREE.Points(geo, mat));
-
-// ─── Ripples ───
-const MAX_RIPPLES = 60;
-const ripples = [];
-const rippleGeo = new THREE.CircleGeometry(1, 24);
-const rippleMatBase = new THREE.ShaderMaterial({
-  uniforms: { uAge: { value: 0 }, uColor: { value: new THREE.Color(1, 0.6, 0.3) } },
-  vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-  fragmentShader: `
-    uniform float uAge; uniform vec3 uColor; varying vec2 vUv;
-    void main() {
-      float r = length(vUv - 0.5) * 2.0;
-      float core = exp(-r * r * 6.0);
-      float fade = exp(-uAge * 1.5);
-      gl_FragColor = vec4(uColor, core * fade * 0.7);
-    }
-  `,
-  transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
-});
-
-function addPoint(quake) {
-  const pos = latLonToVec3(quake.lat, quake.lon);
-  const i = pointHead % MAX_POINTS;
-
-  positions[i * 3] = pos.x;
-  positions[i * 3 + 1] = pos.y;
-  positions[i * 3 + 2] = pos.z;
-
-  baseSizes[i] = magToSize(quake.mag);
-  mags[i] = quake.mag;
-  ages[i] = 0;
-
-  const col = magToColor(quake.mag);
-  colors[i * 4] = col[0];
-  colors[i * 4 + 1] = col[1];
-  colors[i * 4 + 2] = col[2];
-  colors[i * 4 + 3] = 1.0;
-  sizes[i] = baseSizes[i] * 1.5;
-
-  pointHead++;
-  pointCount = Math.min(pointCount + 1, MAX_POINTS);
-
-  // Ripple for M4+
-  if (quake.mag >= 4 && ripples.length < MAX_RIPPLES) {
-    const rmat = rippleMatBase.clone();
-    rmat.uniforms.uColor.value = new THREE.Color(col[0], col[1], col[2]);
-    const ripple = new THREE.Mesh(rippleGeo.clone(), rmat);
-    ripple.position.copy(pos);
-    ripple.lookAt(pos.clone().multiplyScalar(2));
-    const scale = 0.015 + quake.mag * 0.006;
-    ripple.scale.set(scale, scale, scale);
-    ripple.userData = { age: 0, maxAge: 2 + quake.mag * 0.5 };
-    scene.add(ripple);
-    ripples.push(ripple);
-  }
-}
-
-// ─── Timelapse Playback ───
-const LOOP_DURATION = 120; // 30 days in 120 seconds
-// timeSpan is in ms, playbackTime is in seconds
-// We want: when playbackTime = LOOP_DURATION, currentRealTime = timeEnd
-// So: currentRealTime = timeStart + (playbackTime / LOOP_DURATION) * timeSpan
-const timeScale = timeSpan / LOOP_DURATION; // ms per playback-second
-let playbackTime = 0; // real seconds elapsed
-let nextQuakeIdx = 0;
-let emittedCount = 0;
-let largestToday = { mag: 0, place: '' };
-let currentDay = '';
-
-const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-const dateEl = document.getElementById('date-display');
-const dayCountEl = document.getElementById('day-count');
-const countEl = document.getElementById('count-so-far');
-const largestEl = document.getElementById('largest');
-const progressEl = document.getElementById('timeline-progress');
-
-// ─── Animate ───
-const clock = new THREE.Clock();
-
-function animate() {
-  requestAnimationFrame(animate);
-  const delta = clock.getDelta();
-  const elapsed = clock.getElapsedTime();
-  controls.update();
-
-  // Atmosphere breathing
-  atmosMat.uniforms.uOpacity.value = 0.08 + (0.5 + 0.5 * Math.sin(elapsed * 0.15 * Math.PI * 2)) * 0.06;
-
-  // Update plate boundaries (breathing + earthquake illumination)
-  updatePlates(elapsed, delta);
-
-  // Advance playback
-  playbackTime += delta;
-
-  // Loop
-  if (playbackTime > LOOP_DURATION + 3) {
-    playbackTime = 0;
-    nextQuakeIdx = 0;
-    emittedCount = 0;
-    pointCount = 0;
-    pointHead = 0;
-    largestToday = { mag: 0, place: '' };
-    currentDay = '';
-    geo.setDrawRange(0, 0);
-    resetPlates();
+  function magToColor(mag) {
+    if (mag < 3) return [0.6, 0.4, 0.2];
+    if (mag < 4) return [0.9, 0.55, 0.2];
+    if (mag < 5) return [1.0, 0.6, 0.25];
+    if (mag < 6) return [1.0, 0.4, 0.15];
+    return [1.0, 0.2, 0.1];
   }
 
-  // What time in real-world are we at?
-  const currentRealTime = timeStart + playbackTime * timeScale;
+  function magToSize(mag) {
+    if (mag < 3) return 0.1;
+    if (mag < 4) return 0.18;
+    if (mag < 5) return 0.35;
+    if (mag < 6) return 0.6;
+    return 0.9 + (mag - 6) * 0.4;
+  }
 
-  // Emit quakes up to current time
-  while (nextQuakeIdx < quakes.length && quakes[nextQuakeIdx].time <= currentRealTime) {
-    const q = quakes[nextQuakeIdx];
-    addPoint(q);
-    illuminatePlatesNear(q.lat, q.lon, q.mag);
-    emittedCount++;
+  // ─── Point System ───
+  const MAX_POINTS = isMobile ? 2500 : 5000;
+  const positions = new Float32Array(MAX_POINTS * 3);
+  const colors = new Float32Array(MAX_POINTS * 4);
+  const sizes = new Float32Array(MAX_POINTS);
+  const ages = new Float32Array(MAX_POINTS);
+  const baseSizes = new Float32Array(MAX_POINTS);
+  const mags = new Float32Array(MAX_POINTS);
+  let pointCount = 0;
+  let pointHead = 0;
 
-    // Track largest
-    const qDay = new Date(q.time).toISOString().substring(0, 10);
-    if (qDay !== currentDay) {
-      currentDay = qDay;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 4));
+  geo.setAttribute('size', new THREE.BufferAttribute(sizes, 1));
+
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { uPixelRatio: { value: renderer.getPixelRatio() } },
+    vertexShader: `
+      attribute vec4 color;
+      attribute float size;
+      uniform float uPixelRatio;
+      varying vec4 vColor;
+      void main() {
+        vColor = color;
+        vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+        gl_PointSize = size * uPixelRatio * (80.0 / -mvPos.z);
+        gl_Position = projectionMatrix * mvPos;
+      }
+    `,
+    fragmentShader: `
+      varying vec4 vColor;
+      void main() {
+        float d = length(gl_PointCoord - 0.5) * 2.0;
+        if (d > 1.0) discard;
+        float core = exp(-d * d * 6.0);
+        float halo = exp(-d * d * 1.5);
+        float alpha = vColor.a * (core * 0.7 + halo * 0.3);
+        vec3 col = mix(vColor.rgb, vec3(1.0), core * 0.4);
+        gl_FragColor = vec4(col, alpha);
+      }
+    `,
+    transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+  });
+  scene.add(new THREE.Points(geo, mat));
+
+  // ─── Ripples ───
+  const MAX_RIPPLES = isMobile ? 30 : 60;
+  const ripples = [];
+  const rippleGeo = new THREE.CircleGeometry(1, 24);
+  const rippleMatBase = new THREE.ShaderMaterial({
+    uniforms: { uAge: { value: 0 }, uColor: { value: new THREE.Color(1, 0.6, 0.3) } },
+    vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `
+      uniform float uAge; uniform vec3 uColor; varying vec2 vUv;
+      void main() {
+        float r = length(vUv - 0.5) * 2.0;
+        float core = exp(-r * r * 6.0);
+        float fade = exp(-uAge * 1.5);
+        gl_FragColor = vec4(uColor, core * fade * 0.7);
+      }
+    `,
+    transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+  });
+
+  function addPoint(quake) {
+    const pos = latLonToVec3(quake.lat, quake.lon);
+    const i = pointHead % MAX_POINTS;
+
+    positions[i * 3] = pos.x;
+    positions[i * 3 + 1] = pos.y;
+    positions[i * 3 + 2] = pos.z;
+
+    baseSizes[i] = magToSize(quake.mag);
+    mags[i] = quake.mag;
+    ages[i] = 0;
+
+    const col = magToColor(quake.mag);
+    colors[i * 4] = col[0];
+    colors[i * 4 + 1] = col[1];
+    colors[i * 4 + 2] = col[2];
+    colors[i * 4 + 3] = 1.0;
+    sizes[i] = baseSizes[i] * 1.5;
+
+    pointHead++;
+    pointCount = Math.min(pointCount + 1, MAX_POINTS);
+
+    // Ripple for M4+
+    if (quake.mag >= 4 && ripples.length < MAX_RIPPLES) {
+      const rmat = rippleMatBase.clone();
+      rmat.uniforms.uColor.value = new THREE.Color(col[0], col[1], col[2]);
+      const ripple = new THREE.Mesh(rippleGeo.clone(), rmat);
+      ripple.position.copy(pos);
+      ripple.lookAt(pos.clone().multiplyScalar(2));
+      const scale = 0.015 + quake.mag * 0.006;
+      ripple.scale.set(scale, scale, scale);
+      ripple.userData = { age: 0, maxAge: 2 + quake.mag * 0.5 };
+      scene.add(ripple);
+      ripples.push(ripple);
+    }
+  }
+
+  // ─── Timelapse Playback ───
+  const LOOP_DURATION = 120; // 30 days in 120 seconds
+  // timeSpan is in ms, playbackTime is in seconds
+  // We want: when playbackTime = LOOP_DURATION, currentRealTime = timeEnd
+  // So: currentRealTime = timeStart + (playbackTime / LOOP_DURATION) * timeSpan
+  const timeScale = timeSpan / LOOP_DURATION; // ms per playback-second
+  let playbackTime = 0; // real seconds elapsed
+  let nextQuakeIdx = 0;
+  let emittedCount = 0;
+  let largestToday = { mag: 0, place: '' };
+  let currentDay = '';
+
+  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const dateEl = document.getElementById('date-display');
+  const dayCountEl = document.getElementById('day-count');
+  const countEl = document.getElementById('count-so-far');
+  const largestEl = document.getElementById('largest');
+  const progressEl = document.getElementById('timeline-progress');
+
+  // ─── Animate ───
+  const clock = new THREE.Clock();
+
+  function animate() {
+    requestAnimationFrame(animate);
+    const delta = clock.getDelta();
+    const elapsed = clock.getElapsedTime();
+    controls.update();
+
+    // Atmosphere breathing
+    atmosMat.uniforms.uOpacity.value = 0.08 + (0.5 + 0.5 * Math.sin(elapsed * 0.15 * Math.PI * 2)) * 0.06;
+
+    // Update plate boundaries (breathing + earthquake illumination)
+    updatePlates(elapsed, delta);
+
+    // Advance playback
+    playbackTime += delta;
+
+    // Loop
+    if (playbackTime > LOOP_DURATION + 3) {
+      playbackTime = 0;
+      nextQuakeIdx = 0;
+      emittedCount = 0;
+      pointCount = 0;
+      pointHead = 0;
       largestToday = { mag: 0, place: '' };
-    }
-    if (q.mag > largestToday.mag) {
-      largestToday = { mag: q.mag, place: q.place };
+      currentDay = '';
+      geo.setDrawRange(0, 0);
+      resetPlates();
     }
 
-    nextQuakeIdx++;
+    // What time in real-world are we at?
+    const currentRealTime = timeStart + playbackTime * timeScale;
+
+    // Emit quakes up to current time
+    while (nextQuakeIdx < quakes.length && quakes[nextQuakeIdx].time <= currentRealTime) {
+      const q = quakes[nextQuakeIdx];
+      addPoint(q);
+      illuminatePlatesNear(q.lat, q.lon, q.mag);
+      emittedCount++;
+
+      // Track largest
+      const qDay = new Date(q.time).toISOString().substring(0, 10);
+      if (qDay !== currentDay) {
+        currentDay = qDay;
+        largestToday = { mag: 0, place: '' };
+      }
+      if (q.mag > largestToday.mag) {
+        largestToday = { mag: q.mag, place: q.place };
+      }
+
+      nextQuakeIdx++;
+    }
+
+    // Age and style points
+    for (let i = 0; i < pointCount; i++) {
+      ages[i] += delta;
+      const age = ages[i];
+      const bs = baseSizes[i];
+      const col = magToColor(mags[i]);
+
+      if (age < 0.2) {
+        // Flash
+        colors[i * 4] = 1.0;
+        colors[i * 4 + 1] = 0.95;
+        colors[i * 4 + 2] = 0.9;
+        colors[i * 4 + 3] = 1.0;
+        sizes[i] = bs * (1.8 + Math.sin(age * 30) * 0.3);
+      } else if (age < 2) {
+        const t = (age - 0.2) / 1.8;
+        colors[i * 4] = col[0];
+        colors[i * 4 + 1] = col[1];
+        colors[i * 4 + 2] = col[2];
+        colors[i * 4 + 3] = 1.0 - t * 0.3;
+        sizes[i] = bs * (1.3 - t * 0.4);
+      } else if (age < 8) {
+        const t = (age - 2) / 6;
+        colors[i * 4] = col[0] * (1 - t * 0.5);
+        colors[i * 4 + 1] = col[1] * (1 - t * 0.5);
+        colors[i * 4 + 2] = col[2] * (1 - t * 0.3);
+        colors[i * 4 + 3] = 0.7 - t * 0.4;
+        sizes[i] = bs * (0.9 - t * 0.4);
+      } else {
+        const t = Math.min((age - 8) / 10, 1);
+        colors[i * 4 + 3] = 0.3 - t * 0.27;
+        sizes[i] = bs * (0.5 - t * 0.4);
+      }
+    }
+
+    geo.attributes.position.needsUpdate = true;
+    geo.attributes.color.needsUpdate = true;
+    geo.attributes.size.needsUpdate = true;
+    geo.setDrawRange(0, pointCount);
+
+    // Ripples
+    for (let i = ripples.length - 1; i >= 0; i--) {
+      const r = ripples[i];
+      r.userData.age += delta;
+      r.material.uniforms.uAge.value = r.userData.age;
+      if (r.userData.age >= r.userData.maxAge) {
+        scene.remove(r);
+        r.geometry.dispose();
+        r.material.dispose();
+        ripples.splice(i, 1);
+      }
+    }
+
+    // UI
+    const d = new Date(currentRealTime);
+    dateEl.textContent = `${months[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}`;
+    const dayNum = Math.floor((currentRealTime - timeStart) / 86400000) + 1;
+    dayCountEl.textContent = `Day ${dayNum} of 30`;
+    countEl.textContent = emittedCount.toLocaleString();
+    if (largestToday.mag > 0) {
+      largestEl.textContent = `M${largestToday.mag.toFixed(1)} — ${largestToday.place}`;
+    }
+    progressEl.style.width = `${Math.min(playbackTime / LOOP_DURATION * 100, 100)}%`;
+
+    renderer.render(scene, camera);
   }
 
-  // Age and style points
-  for (let i = 0; i < pointCount; i++) {
-    ages[i] += delta;
-    const age = ages[i];
-    const bs = baseSizes[i];
-    const col = magToColor(mags[i]);
+  animate();
 
-    if (age < 0.2) {
-      // Flash
-      colors[i * 4] = 1.0;
-      colors[i * 4 + 1] = 0.95;
-      colors[i * 4 + 2] = 0.9;
-      colors[i * 4 + 3] = 1.0;
-      sizes[i] = bs * (1.8 + Math.sin(age * 30) * 0.3);
-    } else if (age < 2) {
-      const t = (age - 0.2) / 1.8;
-      colors[i * 4] = col[0];
-      colors[i * 4 + 1] = col[1];
-      colors[i * 4 + 2] = col[2];
-      colors[i * 4 + 3] = 1.0 - t * 0.3;
-      sizes[i] = bs * (1.3 - t * 0.4);
-    } else if (age < 8) {
-      const t = (age - 2) / 6;
-      colors[i * 4] = col[0] * (1 - t * 0.5);
-      colors[i * 4 + 1] = col[1] * (1 - t * 0.5);
-      colors[i * 4 + 2] = col[2] * (1 - t * 0.3);
-      colors[i * 4 + 3] = 0.7 - t * 0.4;
-      sizes[i] = bs * (0.9 - t * 0.4);
-    } else {
-      const t = Math.min((age - 8) / 10, 1);
-      colors[i * 4 + 3] = 0.3 - t * 0.27;
-      sizes[i] = bs * (0.5 - t * 0.4);
-    }
-  }
-
-  geo.attributes.position.needsUpdate = true;
-  geo.attributes.color.needsUpdate = true;
-  geo.attributes.size.needsUpdate = true;
-  geo.setDrawRange(0, pointCount);
-
-  // Ripples
-  for (let i = ripples.length - 1; i >= 0; i--) {
-    const r = ripples[i];
-    r.userData.age += delta;
-    r.material.uniforms.uAge.value = r.userData.age;
-    if (r.userData.age >= r.userData.maxAge) {
-      scene.remove(r);
-      r.geometry.dispose();
-      r.material.dispose();
-      ripples.splice(i, 1);
-    }
-  }
-
-  // UI
-  const d = new Date(currentRealTime);
-  dateEl.textContent = `${months[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}`;
-  const dayNum = Math.floor((currentRealTime - timeStart) / 86400000) + 1;
-  dayCountEl.textContent = `Day ${dayNum} of 30`;
-  countEl.textContent = emittedCount.toLocaleString();
-  if (largestToday.mag > 0) {
-    largestEl.textContent = `M${largestToday.mag.toFixed(1)} — ${largestToday.place}`;
-  }
-  progressEl.style.width = `${Math.min(playbackTime / LOOP_DURATION * 100, 100)}%`;
-
-  renderer.render(scene, camera);
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
 }
 
-animate();
-
-window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
+main().catch((err) => {
+  console.error('Unexpected error while starting Quake Pulse', err);
+  showFatalError(
+    '予期しないエラーが発生しました。再読み込みをお試しください。',
+    'Something went wrong. Please try reloading the page.'
+  );
 });
 </script>
 </body>
